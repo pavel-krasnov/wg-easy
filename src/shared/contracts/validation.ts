@@ -113,10 +113,21 @@ function rangeSchema(min: number, max: number) {
 }
 
 const H_MIN = 5;
+const H_HEADER_PROTECTION_MIN = 1;
 const H_MAX = 2 ** 31 - 1;
 
 /** H1-H4 packet header types, parsed as a uint32 range */
 export const HSchema = rangeSchema(H_MIN, H_MAX);
+
+/**
+ * H1-H4 packet header types when AmneziaWG header protection is enabled.
+ * Header protection replaces the legacy custom header mechanism, so values
+ * starting at 1 (such as H1=1, H2=2, H3=3, H4=4) are allowed.
+ */
+export const HHeaderProtectionSchema = rangeSchema(
+  H_HEADER_PROTECTION_MIN,
+  H_MAX
+);
 
 /**
  * AmneziaWG 3.0+ parameters that are parsed as a uint16 range:

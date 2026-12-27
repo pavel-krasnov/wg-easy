@@ -5,6 +5,10 @@ import { requestEvent } from '../helpers/request';
 
 import { getValidatedRouterParams, validateZod } from '#server/http/validation';
 import { ClientGetSchema, ClientQuerySchema } from '#shared/contracts/client';
+import {
+  DualStackInterfaceUpdateSchema,
+  InterfaceUpdateSchema,
+} from '#shared/contracts/interface';
 import { UserLoginSchema } from '#shared/contracts/user';
 
 vi.mock('#server/http/translation', () => ({
@@ -75,5 +79,72 @@ describe('request validation', () => {
     await expect(
       getValidatedQuery(event, validateZod(ClientQuerySchema, event))
     ).rejects.toMatchObject(validationError);
+  });
+
+  describe.each([
+    ['InterfaceUpdateSchema', InterfaceUpdateSchema],
+    ['DualStackInterfaceUpdateSchema', DualStackInterfaceUpdateSchema],
+  ])('validates AmneziaWG header protection via %s', (_name, schema) => {
+    const interfaceBody = {
+      device: 'eth0',
+      port: 51820,
+      mtu: 1420,
+      routingTable: 'auto',
+      jC: 7,
+      jMin: 10,
+      jMax: 1000,
+      s1: 12,
+      s2: 12,
+      s3: 12,
+      s4: 12,
+      h1: '1',
+      h2: '2',
+      h3: '3',
+      h4: '4',
+      i1: null,
+      i2: null,
+      i3: null,
+      i4: null,
+      i5: null,
+      headerProtectionKey: 'JPJ2DWzJbwrRkY6cPbZaJasL6bHQOM6J2Ollx4D/OHU=',
+      contentPaddingAddition: null,
+      rekeyAfterTime: null,
+      rekeyTimeout: null,
+      rejectAfterTime: null,
+      keepaliveTimeout: null,
+      maxHandshakeAttempts: null,
+      randomTrailers: null,
+      disableCookies: null,
+      enabled: true,
+      firewallEnabled: false,
+    };
+
+    test('accepts H1=1, H2=2, H3=3, H4=4 with headerProtectionKey set', async () => {
+      const event = requestEvent('https://vpn.example/api/admin/interface', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(interfaceBody),
+      });
+      await expect(
+        readValidatedBody(event, validateZod(schema, event))
+      ).resolves.toMatchObject({ h1: '1', h2: '2', h3: '3', h4: '4' });
+    });
+
+    test('rejects H1=1, H2=2, H3=3, H4=4 without headerProtectionKey', async () => {
+      const event = requestEvent('https://vpn.example/api/admin/interface', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...interfaceBody,
+          headerProtectionKey: null,
+        }),
+      });
+      await expect(
+        readValidatedBody(event, validateZod(schema, event))
+      ).rejects.toMatchObject({
+        status: 400,
+        statusText: 'Validation Error',
+      });
+    });
   });
 });

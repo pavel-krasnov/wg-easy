@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'vitest';
 
-import { InterfaceUpdateSchema } from '#shared/contracts/interface';
+import {
+  DualStackInterfaceUpdateSchema,
+  InterfaceUpdateSchema,
+} from '#shared/contracts/interface';
 import {
   AwgRangeSchema,
+  HHeaderProtectionSchema,
   HSchema,
   KeySchema,
 } from '#shared/contracts/validation';
@@ -66,6 +70,17 @@ describe('AwgRangeSchema', () => {
     expect(HSchema.parse('5-2147483647')).toBe('5-2147483647');
     expect(() => HSchema.parse('5-2147483648')).toThrow();
   });
+
+  test('limits header-protected H1-H4 to 1 through 2147483647', () => {
+    expect(HHeaderProtectionSchema.parse('1')).toBe('1');
+    expect(HHeaderProtectionSchema.parse(' 1 - 1 ')).toBe('1');
+    expect(HHeaderProtectionSchema.parse('1-2147483647')).toBe('1-2147483647');
+    expect(HHeaderProtectionSchema.parse(null)).toBeNull();
+    expect(() => HHeaderProtectionSchema.parse('0')).toThrow();
+    expect(() => HHeaderProtectionSchema.parse('0-5')).toThrow();
+    expect(() => HHeaderProtectionSchema.parse('2147483648')).toThrow();
+    expect(() => HHeaderProtectionSchema.parse('1-2147483648')).toThrow();
+  });
 });
 
 describe('KeySchema', () => {
@@ -128,5 +143,168 @@ describe('InterfaceUpdateSchema', () => {
         s4: 40,
       })
     ).not.toThrow();
+  });
+
+  describe.each([
+    ['InterfaceUpdateSchema', InterfaceUpdateSchema],
+    ['DualStackInterfaceUpdateSchema', DualStackInterfaceUpdateSchema],
+  ])('%s header protection H1-H4 validation', (_name, schema) => {
+    const protectedBase = {
+      ...base,
+      headerProtectionKey: KEY,
+      s1: 12,
+      s2: 12,
+      s3: 12,
+      s4: 12,
+    };
+
+    test('accepts recommended H1=1, H2=2, H3=3, H4=4 with header protection enabled', () => {
+      const parsed = schema.parse({
+        ...protectedBase,
+        h1: '1',
+        h2: '2',
+        h3: '3',
+        h4: '4',
+      });
+      expect(parsed).toMatchObject({ h1: '1', h2: '2', h3: '3', h4: '4' });
+    });
+
+    test('accepts other valid H values and ranges with header protection enabled', () => {
+      const parsed = schema.parse({
+        ...protectedBase,
+        h1: ' 1 - 1 ',
+        h2: '2-4',
+        h3: '5',
+        h4: '2147483647',
+      });
+      expect(parsed).toMatchObject({
+        h1: '1',
+        h2: '2-4',
+        h3: '5',
+        h4: '2147483647',
+      });
+      expect(() =>
+        schema.parse({
+          ...protectedBase,
+          h1: null,
+          h2: null,
+          h3: null,
+          h4: null,
+        })
+      ).not.toThrow();
+    });
+
+    test.each(['0', '0-5', '2147483648', '1-2147483648'])(
+      'rejects out-of-range H value %s with header protection enabled',
+      (invalid) => {
+        const result = schema.safeParse({
+          ...protectedBase,
+          h1: invalid,
+          h2: '2',
+          h3: '3',
+          h4: '4',
+        });
+        expect(result.success).toBe(false);
+        expect(result.error?.issues.map((issue) => issue.path[0])).toContain(
+          'h1'
+        );
+      }
+    );
+
+    test.each([
+      'too-short',
+      '',
+      `${KEY.slice(0, 42)}B=`,
+      `${KEY}\nPostUp = touch /tmp/pwned`,
+    ])(
+      'rejects invalid headerProtectionKey %j even with recommended H values',
+      (invalidKey) => {
+        const result = schema.safeParse({
+          ...protectedBase,
+          headerProtectionKey: invalidKey,
+          h1: '1',
+          h2: '2',
+          h3: '3',
+          h4: '4',
+        });
+        expect(result.success).toBe(false);
+        expect(result.error?.issues.map((issue) => issue.path[0])).toContain(
+          'headerProtectionKey'
+        );
+      }
+    );
+
+    test.each(['s1', 's2', 's3', 's4'] as const)(
+      'rejects %s below 12 when header protection is enabled with H1-H4=1..4',
+      (field) => {
+        for (const invalidSize of [null, 0, 11]) {
+          const result = schema.safeParse({
+            ...protectedBase,
+            h1: '1',
+            h2: '2',
+            h3: '3',
+            h4: '4',
+            [field]: invalidSize,
+          });
+          expect(result.success).toBe(false);
+          expect(result.error?.issues.map((issue) => issue.path[0])).toEqual([
+            field,
+          ]);
+        }
+      }
+    );
+
+    test.each(['1', '2', '3', '4', '1-10'])(
+      'rejects H value %s when header protection is disabled',
+      (value) => {
+        const result = schema.safeParse({
+          ...base,
+          headerProtectionKey: null,
+          h1: value,
+          h2: value,
+          h3: value,
+          h4: value,
+        });
+        expect(result.success).toBe(false);
+        expect(result.error?.issues.map((issue) => issue.path[0])).toEqual([
+          'h1',
+          'h2',
+          'h3',
+          'h4',
+        ]);
+      }
+    );
+
+    test('accepts H values starting at 5 when header protection is disabled', () => {
+      const parsed = schema.parse({
+        ...base,
+        headerProtectionKey: null,
+        h1: '5',
+        h2: '6',
+        h3: '7-10',
+        h4: '2147483647',
+      });
+      expect(parsed).toMatchObject({
+        h1: '5',
+        h2: '6',
+        h3: '7-10',
+        h4: '2147483647',
+      });
+    });
+
+    test.each(['2147483648', '5-2147483648'])(
+      'rejects H value %s above 2^31 - 1 when header protection is disabled',
+      (invalid) => {
+        const result = schema.safeParse({
+          ...base,
+          headerProtectionKey: null,
+          h1: invalid,
+        });
+        expect(result.success).toBe(false);
+        expect(result.error?.issues.map((issue) => issue.path[0])).toContain(
+          'h1'
+        );
+      }
+    );
   });
 });

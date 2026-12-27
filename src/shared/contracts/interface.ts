@@ -4,6 +4,7 @@ import isCidr from 'is-cidr';
 import {
   AwgRangeSchema,
   EnabledSchema,
+  HHeaderProtectionSchema,
   HSchema,
   ISchema,
   Ipv6MtuSchema,
@@ -59,10 +60,10 @@ export const InterfaceUpdateSchema = z
     s2: SSchema,
     s3: SSchema,
     s4: SSchema,
-    h1: HSchema,
-    h2: HSchema,
-    h3: HSchema,
-    h4: HSchema,
+    h1: HHeaderProtectionSchema,
+    h2: HHeaderProtectionSchema,
+    h3: HHeaderProtectionSchema,
+    h4: HHeaderProtectionSchema,
     i1: ISchema,
     i2: ISchema,
     i3: ISchema,
@@ -83,6 +84,15 @@ export const InterfaceUpdateSchema = z
   })
   .superRefine((data, ctx) => {
     if (data.headerProtectionKey === null) {
+      for (const header of ['h1', 'h2', 'h3', 'h4'] as const) {
+        if (!HSchema.safeParse(data[header]).success) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [header],
+            message: t('validation.messages.validNumberRange'),
+          });
+        }
+      }
       return;
     }
 
