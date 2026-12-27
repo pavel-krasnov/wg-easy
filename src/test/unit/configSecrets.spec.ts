@@ -110,3 +110,11 @@ test.each(['', '\n', '\r\n'])(
     );
   }
 );
+
+test('does not parse or reject INIT_AWG_* during config module import', async () => {
+  vi.stubEnv('INIT_AWG_CUSTOM', 'true');
+  vi.stubEnv('INIT_AWG_HEADER_PROTECTION_KEY', 'invalid-key');
+
+  const { WG_INITIAL_ENV } = await import('#server/utils/config');
+  expect(WG_INITIAL_ENV.AWG_CUSTOM).toBe(true);
+});

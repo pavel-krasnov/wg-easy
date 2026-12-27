@@ -35,6 +35,8 @@ Parameter descriptions can be found in the [AmneziaWG documentation](https://doc
 
 All parameters except I1-I5 will be set at first startup. For information on how to set I1-I5 parameters, refer to the [AmneziaWG documentation](https://docs.amnezia.org/documentation/instructions/new-amneziawg-selfhosted/#how-to-extract-a-protocol-signature-for-amneziawg-15-manually).
 
+To provide a custom AmneziaWG 3.1 server configuration during unattended first startup, see [Custom AmneziaWG 3.1 Initialization](./unattended-setup.md#custom-amneziawg-31-initialization).
+
 If a parameter is not set, it will not be added to the configuration. If all AmneziaWG-specific parameters are absent, AmneziaWG will be fully compatible with standard WireGuard.
 
 ### Parameter Compatibility Table

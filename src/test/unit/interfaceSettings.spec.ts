@@ -251,6 +251,64 @@ describe('interface settings', () => {
     );
   });
 
+  test('saves and preserves recommended AmneziaWG header protection values across restart', async () => {
+    const previousExecutable = WG_ENV.WG_EXECUTABLE;
+    WG_ENV.WG_EXECUTABLE = 'awg';
+    onTestFinished(() => {
+      WG_ENV.WG_EXECUTABLE = previousExecutable;
+    });
+    const { store, writeConfiguration } = await settingsFixture();
+    const headerProtectionKey = 'JPJ2DWzJbwrRkY6cPbZaJasL6bHQOM6J2Ollx4D/OHU=';
+    const saved = await store.interfaces.get();
+    const payload = InterfaceUpdateSchema.parse({
+      ...saved,
+      s1: 12,
+      s2: 12,
+      s3: 12,
+      s4: 12,
+      h1: '1',
+      h2: '2',
+      h3: '3',
+      h4: '4',
+      headerProtectionKey,
+    });
+
+    await settings.update(admin, payload);
+
+    const serverConfig = writeConfiguration.mock.lastCall?.[1];
+    expect(serverConfig).toContain('H1 = 1\n');
+    expect(serverConfig).toContain('H2 = 2\n');
+    expect(serverConfig).toContain('H3 = 3\n');
+    expect(serverConfig).toContain('H4 = 4\n');
+    expect(serverConfig).toContain(
+      `HeaderProtectionKey = ${headerProtectionKey}\n`
+    );
+
+    const { contents } = await download(admin, 1);
+    expect(contents).toContain('H1 = 1\n');
+    expect(contents).toContain('H2 = 2\n');
+    expect(contents).toContain('H3 = 3\n');
+    expect(contents).toContain('H4 = 4\n');
+    expect(contents).toContain(
+      `HeaderProtectionKey = ${headerProtectionKey}\n`
+    );
+
+    await vpn.stop();
+    await vpn.start();
+
+    expect(await settings.get(admin)).toMatchObject({
+      h1: '1',
+      h2: '2',
+      h3: '3',
+      h4: '4',
+      s1: 12,
+      s2: 12,
+      s3: 12,
+      s4: 12,
+      headerProtectionKey,
+    });
+  });
+
   test('applies saved hooks using the current interface values', async () => {
     const { store, writeConfiguration } = await settingsFixture();
     await store.interfaces.update({ port: 51830 });

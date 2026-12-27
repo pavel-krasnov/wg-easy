@@ -606,7 +606,8 @@
       "device": "Device",
       "cidrValid": "CIDR must be valid",
       "routingTable": "Use auto, off, or a routing table ID from 0 to 4294967295. A leading zero makes the ID octal.",
-      "headerProtectionJunkSize": "Junk sizes S1-S4 must be at least 12 when a Header Protection Key is set"
+      "headerProtectionJunkSize": "Junk sizes S1-S4 must be at least 12 when a Header Protection Key is set",
+      "jMinMax": "Jmin must be less than or equal to Jmax"
     },
     "otl": "One Time link",
     "stringMalformed": "String is malformed",

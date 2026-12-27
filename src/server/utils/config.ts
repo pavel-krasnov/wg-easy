@@ -155,6 +155,7 @@ Auto launch OAuth provider: ${WG_ENV.OAUTH_AUTO_LAUNCH ?? 'None'}
 
 export const WG_INITIAL_ENV = {
   ENABLED: process.env.INIT_ENABLED === 'true',
+  AWG_CUSTOM: process.env.INIT_AWG_CUSTOM === 'true',
   USERNAME: process.env.INIT_USERNAME,
   PASSWORD: readSecret('INIT_PASSWORD'),
   DNS: process.env.INIT_DNS?.split(',').map((x) => x.trim()),
