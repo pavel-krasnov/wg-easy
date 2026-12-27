@@ -47,13 +47,13 @@ export const Ipv6MtuSchema = MtuSchema.refine(
   { message: t('validation.ipv6Mtu') }
 );
 
-export const JcSchema = z.number().min(1).max(128).nullable();
+export const JcSchema = z.int().min(1).max(128).nullable();
 
-export const JminSchema = z.number().max(1279).nullable();
+export const JminSchema = z.int().min(0).max(1279).nullable();
 
-export const JmaxSchema = z.number().max(1280).nullable();
+export const JmaxSchema = z.int().min(0).max(1280).nullable();
 
-export const SSchema = z.number().max(1132).nullable();
+export const SSchema = z.int().min(0).max(1132).nullable();
 
 const RANGE_REGEX = /^(\d+)(?:-(\d+))?$/;
 

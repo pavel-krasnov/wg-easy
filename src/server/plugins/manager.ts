@@ -39,6 +39,8 @@ export default defineNitroPlugin(async (nitroApp) => {
         ipv6Cidr: WG_INITIAL_ENV.IPV6_CIDR,
         dns: WG_INITIAL_ENV.DNS,
         allowedIps: WG_INITIAL_ENV.ALLOWED_IPS,
+        awgCustom: WG_INITIAL_ENV.AWG_CUSTOM,
+        amneziaEnabled: WG_ENV.WG_EXECUTABLE === 'awg',
       });
     }
     await vpn.start();

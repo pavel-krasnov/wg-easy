@@ -1,0 +1,89 @@
+volumes:
+  etc_wireguard:
+
+services:
+  wg-easy:
+    build: .
+    container_name: wg-easy
+    environment:
+      - PORT=51821
+      - HOST=0.0.0.0
+      - INSECURE=false
+      - DISABLE_IPV6=false
+
+      # Explicitly activate AmneziaWG using the upstream mechanism
+      - EXPERIMENTAL_AWG=true
+      # - OVERRIDE_AUTO_AWG=awg # Optional: force userspace/amneziawg backend
+
+      # Standard unattended setup
+      - INIT_ENABLED=true
+      - INIT_USERNAME=admin
+      - INIT_PASSWORD=change-me-to-a-long-password
+      - INIT_HOST=vpn.example.com
+      - INIT_PORT=51820
+      - INIT_DNS=1.1.1.1,2606:4700:4700::1111
+      - INIT_IPV4_CIDR=10.8.0.0/24
+      - INIT_IPV6_CIDR=fdcc:ad94:bacf:61a4::cafe:0/112
+      - INIT_ALLOWED_IPS=0.0.0.0/0,::/0
+
+      # Custom AmneziaWG 3.1 initialization (applied only on fresh DB)
+      - INIT_AWG_CUSTOM=true
+      - INIT_AWG_JC=5
+      - INIT_AWG_JMIN=40
+      - INIT_AWG_JMAX=120
+      - INIT_AWG_S1=16
+      - INIT_AWG_S2=24
+      - INIT_AWG_S3=32
+      - INIT_AWG_S4=48
+      - INIT_AWG_H1=1
+      - INIT_AWG_H2=2
+      - INIT_AWG_H3=3
+      - INIT_AWG_H4=4
+      # Generate a 32-byte base64 key with: wg genkey (or openssl rand -base64 32)
+      - INIT_AWG_HEADER_PROTECTION_KEY=REPLACE_WITH_32_BYTE_BASE64_KEY
+      - INIT_AWG_RANDOM_TRAILERS=true
+      - INIT_AWG_CONTENT_PADDING_ADDITION=10-40
+      - INIT_AWG_REKEY_AFTER_TIME=100-140
+      - INIT_AWG_REKEY_TIMEOUT=4-8
+      - INIT_AWG_REJECT_AFTER_TIME=160-200
+      - INIT_AWG_KEEPALIVE_TIMEOUT=8-12
+      - INIT_AWG_MAX_HANDSHAKE_ATTEMPTS=15-25
+      - INIT_AWG_DISABLE_COOKIES=false
+
+      # Optional CPS parameters (omit any you do not need)
+      # - INIT_AWG_I1=<b 0xc000000001><r 8>
+      # - INIT_AWG_I2=
+      # - INIT_AWG_I3=
+      # - INIT_AWG_I4=
+      # - INIT_AWG_I5=
+    networks:
+      wg:
+        ipv4_address: 10.42.42.42
+        ipv6_address: fdcc:ad94:bacf:61a3::2a
+    volumes:
+      - etc_wireguard:/etc/wireguard
+      - /lib/modules:/lib/modules:ro
+    ports:
+      - "51820:51820/udp"
+      - "51821:51821/tcp"
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+      # - NET_RAW # Uncomment if using Podman
+    sysctls:
+      - net.ipv4.ip_forward=1
+      - net.ipv4.conf.all.src_valid_mark=1
+      - net.ipv6.conf.all.disable_ipv6=0
+      - net.ipv6.conf.all.forwarding=1
+      - net.ipv6.conf.default.forwarding=1
+
+networks:
+  wg:
+    driver: bridge
+    enable_ipv6: true
+    ipam:
+      driver: default
+      config:
+        - subnet: 10.42.42.0/24
+        - subnet: fdcc:ad94:bacf:61a3::/64

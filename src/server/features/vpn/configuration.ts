@@ -229,7 +229,9 @@ function buildAwgLines(network: InterfaceType, client?: ClientType) {
     DisableCookies: own.disableCookies,
   };
   return Object.entries(parameters)
-    .filter(([, value]) => typeof value === 'boolean' || value)
+    .filter(
+      ([, value]) => value !== null && value !== undefined && value !== ''
+    )
     .map(
       ([key, value]) =>
         `${key} = ${typeof value === 'boolean' ? (value ? 'on' : 'off') : value}`

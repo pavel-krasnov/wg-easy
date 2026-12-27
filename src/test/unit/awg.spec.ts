@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import {
+  CustomAwgInitSchema,
   DualStackInterfaceUpdateSchema,
   InterfaceUpdateSchema,
 } from '#shared/contracts/interface';
@@ -8,7 +9,11 @@ import {
   AwgRangeSchema,
   HHeaderProtectionSchema,
   HSchema,
+  JcSchema,
+  JmaxSchema,
+  JminSchema,
   KeySchema,
+  SSchema,
 } from '#shared/contracts/validation';
 
 /** Any valid 32 byte base64 key, generated with `wg genkey` */
@@ -306,5 +311,83 @@ describe('InterfaceUpdateSchema', () => {
         );
       }
     );
+
+    test('rejects Jmin greater than Jmax and allows Jmin equal to Jmax', () => {
+      const invalid = schema.safeParse({
+        ...base,
+        jMin: 100,
+        jMax: 50,
+      });
+      expect(invalid.success).toBe(false);
+      expect(invalid.error?.issues.map((issue) => issue.path[0])).toContain(
+        'jMin'
+      );
+
+      expect(
+        schema.safeParse({
+          ...base,
+          jMin: 100,
+          jMax: 100,
+        }).success
+      ).toBe(true);
+    });
+  });
+
+  test('validates integer and non-negative bounds for Jc, Jmin, Jmax, and S1-S4', () => {
+    expect(JcSchema.parse(1)).toBe(1);
+    expect(JcSchema.parse(128)).toBe(128);
+    expect(() => JcSchema.parse(0)).toThrow();
+    expect(() => JcSchema.parse(1.5)).toThrow();
+    expect(() => JcSchema.parse(129)).toThrow();
+
+    expect(JminSchema.parse(0)).toBe(0);
+    expect(JminSchema.parse(1279)).toBe(1279);
+    expect(() => JminSchema.parse(-1)).toThrow();
+    expect(() => JminSchema.parse(1.5)).toThrow();
+    expect(() => JminSchema.parse(1280)).toThrow();
+
+    expect(JmaxSchema.parse(0)).toBe(0);
+    expect(JmaxSchema.parse(1280)).toBe(1280);
+    expect(() => JmaxSchema.parse(-1)).toThrow();
+    expect(() => JmaxSchema.parse(1.5)).toThrow();
+    expect(() => JmaxSchema.parse(1281)).toThrow();
+
+    expect(SSchema.parse(0)).toBe(0);
+    expect(SSchema.parse(1132)).toBe(1132);
+    expect(() => SSchema.parse(-1)).toThrow();
+    expect(() => SSchema.parse(12.5)).toThrow();
+    expect(() => SSchema.parse(1133)).toThrow();
+  });
+
+  test('CustomAwgInitSchema enforces all mandatory fields and reuses shared refinements', () => {
+    const validCustom = {
+      ...wgInterface,
+      s1: 12,
+      s2: 12,
+      s3: 12,
+      s4: 12,
+      h1: '1',
+      h2: '2',
+      h3: '3',
+      h4: '4',
+      headerProtectionKey: KEY,
+      randomTrailers: true,
+      contentPaddingAddition: '0-20',
+      rekeyAfterTime: '120',
+      rekeyTimeout: '5',
+      rejectAfterTime: '180',
+      keepaliveTimeout: '10',
+      maxHandshakeAttempts: '18',
+      disableCookies: false,
+    };
+
+    expect(CustomAwgInitSchema.safeParse(validCustom).success).toBe(true);
+    expect(
+      CustomAwgInitSchema.safeParse({ ...validCustom, jMin: 50, jMax: 10 })
+        .success
+    ).toBe(false);
+    expect(
+      CustomAwgInitSchema.safeParse({ ...validCustom, s3: null }).success
+    ).toBe(false);
   });
 });

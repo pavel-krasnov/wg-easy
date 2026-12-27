@@ -1,5 +1,6 @@
 import { createError } from 'nuxt/server';
 
+import { parseCustomAwgConfig } from './awg';
 import { importLegacyConfiguration } from './import';
 
 import { changeCidr } from '#server/features/vpn/subnets';
@@ -73,6 +74,9 @@ export type InitialSetup = {
   ipv6Cidr?: string;
   dns?: string[];
   allowedIps?: string[];
+  awgCustom?: boolean;
+  amneziaEnabled?: boolean;
+  awgEnv?: NodeJS.ProcessEnv;
 };
 
 /** Initial data and setup completion commit together, or neither does. */
@@ -81,6 +85,16 @@ export function initialize(config: InitialSetup) {
     if ((await tx.general.getSetupStep()).done) {
       return;
     }
+    const awgConfig = config.awgCustom
+      ? (() => {
+          if (!config.amneziaEnabled) {
+            throw new Error(
+              'INIT_AWG_CUSTOM=true requires AmneziaWG to be enabled (set EXPERIMENTAL_AWG=true with the amneziawg kernel module or OVERRIDE_AUTO_AWG=awg).'
+            );
+          }
+          return parseCustomAwgConfig(config.awgEnv ?? process.env);
+        })()
+      : undefined;
     if (config.ipv4Cidr && config.ipv6Cidr) {
       await changeCidr(tx, {
         ipv4Cidr: config.ipv4Cidr,
@@ -92,6 +106,9 @@ export function initialize(config: InitialSetup) {
     }
     if (config.allowedIps) {
       await tx.userConfigs.update({ defaultAllowedIps: config.allowedIps });
+    }
+    if (awgConfig) {
+      await tx.interfaces.update(awgConfig);
     }
     if (config.username && config.password && config.host && config.port) {
       await createPasswordUser(tx.users, config.username, config.password);
